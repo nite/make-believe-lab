@@ -28,9 +28,9 @@ function selectExperiment(id){
 }
 function selectFromHash(){
   const id=location.hash.slice(1);
-  if(selectExperiment(id))requestAnimationFrame(()=>document.getElementById(id).scrollIntoView({block:'start'}));
+  if(selectExperiment(id))requestAnimationFrame(()=>document.querySelector('.experiment-nav').scrollIntoView({block:'start'}));
 }
-selectExperiment(['sand','paint','planet'].includes(location.hash.slice(1))?location.hash.slice(1):'sand');
+selectExperiment(['sand','paint','planet','sketch','galaxy','fireworks'].includes(location.hash.slice(1))?location.hash.slice(1):'sand');
 window.addEventListener('hashchange',selectFromHash);
 experimentLinks.forEach(link=>link.addEventListener('click',()=>{if(link.hash===location.hash)selectFromHash()}));
 document.querySelectorAll('.expand-workspace').forEach(button=>button.addEventListener('click',()=>{
@@ -38,3 +38,27 @@ document.querySelectorAll('.expand-workspace').forEach(button=>button.addEventLi
   button.setAttribute('aria-expanded',String(expanded));
   button.textContent=expanded?'Show the breakdown ⤡':'Expand play area ⤢';
 }));
+
+// Sketch to Life: preserve the drawing as a sprite, then move it around a little scene.
+const sketch=document.querySelector('#sketch-canvas'),sk=sketch.getContext('2d');
+const sketchArt=document.createElement('canvas');sketchArt.width=720;sketchArt.height=400;const sa=sketchArt.getContext('2d');
+let sketchMode='edit',sketchDown=false,sketchLast=null,sketchTarget={x:360,y:200},sketchPos={x:360,y:200},sketchScore=0;
+let orbs=Array.from({length:6},()=>({x:40+Math.random()*640,y:40+Math.random()*320}));
+function sketchRender(){sk.clearRect(0,0,720,400);if(sketchMode==='edit'){sk.drawImage(sketchArt,0,0);requestAnimationFrame(sketchRender);return}sk.fillStyle='#101222';sk.fillRect(0,0,720,400);sk.fillStyle='#ffffff55';for(let i=0;i<45;i++)sk.fillRect((i*137)%720,(i*83)%400,2,2);sketchPos.x+=(sketchTarget.x-sketchPos.x)*.06;sketchPos.y+=(sketchTarget.y-sketchPos.y)*.06;for(const orb of orbs){sk.beginPath();sk.arc(orb.x,orb.y,8,0,Math.PI*2);sk.fillStyle='#c7ff76';sk.shadowBlur=18;sk.shadowColor='#c7ff76';sk.fill();sk.shadowBlur=0;if(Math.hypot(orb.x-sketchPos.x,orb.y-sketchPos.y)<30){orb.x=40+Math.random()*640;orb.y=40+Math.random()*320;sketchScore++}}sk.drawImage(sketchArt,sketchPos.x-144,sketchPos.y-80,288,160);sk.fillStyle='#fff';sk.font='15px sans-serif';sk.fillText('ENERGY  '+sketchScore,20,30);requestAnimationFrame(sketchRender)}sketchRender();
+sketch.addEventListener('pointerdown',e=>{sketch.setPointerCapture(e.pointerId);sketchDown=true;sketchLast=point(sketch,e);if(sketchMode==='live')sketchTarget=sketchLast});
+sketch.addEventListener('pointermove',e=>{const p=point(sketch,e);if(sketchMode==='live'){sketchTarget=p;return}if(!sketchDown)return;sa.strokeStyle='#c7ff76';sa.lineWidth=6;sa.lineCap='round';sa.lineJoin='round';sa.beginPath();sa.moveTo(sketchLast.x,sketchLast.y);sa.lineTo(p.x,p.y);sa.stroke();sketchLast=p});
+sketch.addEventListener('pointerup',()=>sketchDown=false);sketch.addEventListener('pointercancel',()=>sketchDown=false);
+document.querySelector('#sketch-live').addEventListener('click',()=>{if(!sa.getImageData(0,0,720,400).data.some((v,i)=>i%4===3&&v)){sa.strokeStyle='#c7ff76';sa.lineWidth=8;sa.strokeRect(275,130,170,140);sa.beginPath();sa.arc(325,185,10,0,7);sa.arc(395,185,10,0,7);sa.stroke()}sketchMode='live'});
+document.querySelector('#sketch-edit').addEventListener('click',()=>sketchMode='edit');document.querySelector('#sketch-clear').addEventListener('click',()=>{sa.clearRect(0,0,720,400);sketchMode='edit';sketchScore=0});
+
+// Galaxy Paint: softly layered stars remain on the canvas until cleared.
+const galaxy=document.querySelector('#galaxy-canvas'),gc=galaxy.getContext('2d');let galaxyColor='#b9a8ff',galaxyDown=false;
+function galaxyPaint(e){const p=point(galaxy,e);for(let i=0;i<14;i++){let x=p.x+(Math.random()-.5)*75,y=p.y+(Math.random()-.5)*75,r=Math.random()*2.4+.3;gc.globalAlpha=Math.random()*.65+.15;gc.fillStyle=galaxyColor;gc.beginPath();gc.arc(x,y,r,0,7);gc.fill()}gc.globalAlpha=.045;gc.fillStyle=galaxyColor;gc.beginPath();gc.arc(p.x,p.y,28,0,7);gc.fill();gc.globalAlpha=1}
+galaxy.addEventListener('pointerdown',e=>{galaxyDown=true;galaxy.setPointerCapture(e.pointerId);galaxyPaint(e)});galaxy.addEventListener('pointermove',e=>{if(galaxyDown)galaxyPaint(e)});galaxy.addEventListener('pointerup',()=>galaxyDown=false);galaxy.addEventListener('pointercancel',()=>galaxyDown=false);
+document.querySelectorAll('[data-galaxy]').forEach(b=>b.addEventListener('click',()=>{document.querySelector('[data-galaxy].active').classList.remove('active');b.classList.add('active');galaxyColor=b.dataset.galaxy}));document.querySelector('#galaxy-clear').addEventListener('click',()=>gc.clearRect(0,0,720,400));document.querySelector('#galaxy-save').addEventListener('click',()=>{const out=document.createElement('canvas');out.width=720;out.height=400;const c=out.getContext('2d');c.fillStyle='#0c0d17';c.fillRect(0,0,720,400);c.drawImage(galaxy,0,0);const a=document.createElement('a');a.download='galaxy-paint.png';a.href=out.toDataURL('image/png');a.click()});
+
+// Fireworks: bounded particle effects with an optional automatic show.
+const fireworks=document.querySelector('#fireworks-canvas'),fc=fireworks.getContext('2d');let sparks=[],autoShow=false,lastBurst=0;
+function burst(x,y){const hue=Math.random()*360;for(let i=0;i<70;i++){const a=Math.random()*Math.PI*2,s=1+Math.random()*4;sparks.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:50+Math.random()*35,hue})}if(sparks.length>1000)sparks.splice(0,sparks.length-1000)}
+function fireFrame(now){fc.fillStyle='rgba(12,13,23,.25)';fc.fillRect(0,0,720,400);if(autoShow&&now-lastBurst>1100&&!document.querySelector('#fireworks').hidden){burst(80+Math.random()*560,60+Math.random()*240);lastBurst=now}sparks=sparks.filter(p=>p.life>0);for(const p of sparks){p.x+=p.vx;p.y+=p.vy;p.vy+=.035;p.vx*=.993;p.life--;fc.fillStyle='hsla('+p.hue+',100%,75%,'+Math.min(1,p.life/30)+')';fc.fillRect(p.x,p.y,3,3)}requestAnimationFrame(fireFrame)}requestAnimationFrame(fireFrame);
+fireworks.addEventListener('pointerdown',e=>{const p=point(fireworks,e);burst(p.x,p.y)});document.querySelector('#fireworks-auto').addEventListener('click',e=>{autoShow=!autoShow;e.currentTarget.textContent='Auto show: '+(autoShow?'on':'off')});document.querySelector('#fireworks-clear').addEventListener('click',()=>{sparks=[];fc.clearRect(0,0,720,400)});
