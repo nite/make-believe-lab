@@ -16,3 +16,25 @@ const planet=document.querySelector('#planet-canvas'),ctx=planet.getContext('2d'
 function random(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}function circle(x,y,r,fill){ctx.fillStyle=fill;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}
 function drawPlanet(){const p=palettes[theme];ctx.fillStyle='#0c0d17';ctx.fillRect(0,0,720,400);for(let i=0;i<85;i++){const x=random()*720,y=random()*400;circle(x,y,random()*1.2+.3,`rgba(220,220,255,${.2+random()*.7})`)}const x=360,y=210,r=135;ctx.save();ctx.shadowColor=p[1];ctx.shadowBlur=40;circle(x,y,r,p[0]);ctx.restore();ctx.save();ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.clip();for(let i=0;i<23;i++){ctx.fillStyle=i%2?p[1]:p[2];ctx.globalAlpha=.45+random()*.3;ctx.beginPath();const xx=x-r+random()*r*2,yy=y-r+random()*r*2;ctx.ellipse(xx,yy,20+random()*95,5+random()*17,random()*.5,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=.22;for(let i=0;i<10;i++)circle(x-r+random()*r*2,y-r+random()*r*2,3+random()*10,'#13162b');ctx.globalAlpha=1;let shade=ctx.createLinearGradient(x-r,y-r,x+r,y+r);shade.addColorStop(0,'#ffffff30');shade.addColorStop(.5,'#00000000');shade.addColorStop(1,'#050611bb');ctx.fillStyle=shade;ctx.fillRect(x-r,y-r,r*2,r*2);ctx.restore();ctx.strokeStyle='#ffffff44';ctx.beginPath();ctx.ellipse(x,y,220,67,-.24,0,Math.PI*2);ctx.stroke();circle(544,137,18,p[3]);circle(538,132,5,'#ffffff44');}
 function newPlanet(){seed=(Math.random()*4294967296)>>>0;drawPlanet()}document.querySelectorAll('[data-theme]').forEach(b=>b.addEventListener('click',()=>{document.querySelector('#themes .active').classList.remove('active');b.classList.add('active');theme=b.dataset.theme;newPlanet()}));document.querySelector('#planet-random').addEventListener('click',newPlanet);newPlanet();
+
+// Keep all canvases mounted so switching experiments preserves the work in each.
+const experiments=[...document.querySelectorAll('.experiment')];
+const experimentLinks=[...document.querySelectorAll('.experiment-nav a')];
+function selectExperiment(id){
+  if(!experiments.some(section=>section.id===id))return false;
+  experiments.forEach(section=>{section.hidden=section.id!==id});
+  experimentLinks.forEach(link=>{if(link.hash==='#'+id)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current')});
+  return true;
+}
+function selectFromHash(){
+  const id=location.hash.slice(1);
+  if(selectExperiment(id))requestAnimationFrame(()=>document.getElementById(id).scrollIntoView({block:'start'}));
+}
+selectExperiment(['sand','paint','planet'].includes(location.hash.slice(1))?location.hash.slice(1):'sand');
+window.addEventListener('hashchange',selectFromHash);
+experimentLinks.forEach(link=>link.addEventListener('click',()=>{if(link.hash===location.hash)selectFromHash()}));
+document.querySelectorAll('.expand-workspace').forEach(button=>button.addEventListener('click',()=>{
+  const expanded=button.closest('.experiment').classList.toggle('is-expanded');
+  button.setAttribute('aria-expanded',String(expanded));
+  button.textContent=expanded?'Show the breakdown ⤡':'Expand play area ⤢';
+}));
