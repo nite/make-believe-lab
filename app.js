@@ -28,9 +28,9 @@ function selectExperiment(id){
 }
 function selectFromHash(){
   const id=location.hash.slice(1);
-  if(selectExperiment(id))requestAnimationFrame(()=>document.querySelector('.experiment-nav').scrollIntoView({block:'start'}));
+  selectExperiment(id);
 }
-selectExperiment(['sand','paint','planet','sketch','galaxy','fireworks'].includes(location.hash.slice(1))?location.hash.slice(1):'sand');
+selectExperiment(experiments.some(section=>section.id===location.hash.slice(1))?location.hash.slice(1):'sand');
 window.addEventListener('hashchange',selectFromHash);
 experimentLinks.forEach(link=>link.addEventListener('click',()=>{if(link.hash===location.hash)selectFromHash()}));
 document.querySelectorAll('.expand-workspace').forEach(button=>button.addEventListener('click',()=>{
@@ -62,3 +62,48 @@ const fireworks=document.querySelector('#fireworks-canvas'),fc=fireworks.getCont
 function burst(x,y){const hue=Math.random()*360;for(let i=0;i<70;i++){const a=Math.random()*Math.PI*2,s=1+Math.random()*4;sparks.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:50+Math.random()*35,hue})}if(sparks.length>1000)sparks.splice(0,sparks.length-1000)}
 function fireFrame(now){fc.fillStyle='rgba(12,13,23,.25)';fc.fillRect(0,0,720,400);if(autoShow&&now-lastBurst>1100&&!document.querySelector('#fireworks').hidden){burst(80+Math.random()*560,60+Math.random()*240);lastBurst=now}sparks=sparks.filter(p=>p.life>0);for(const p of sparks){p.x+=p.vx;p.y+=p.vy;p.vy+=.035;p.vx*=.993;p.life--;fc.fillStyle='hsla('+p.hue+',100%,75%,'+Math.min(1,p.life/30)+')';fc.fillRect(p.x,p.y,3,3)}requestAnimationFrame(fireFrame)}requestAnimationFrame(fireFrame);
 fireworks.addEventListener('pointerdown',e=>{const p=point(fireworks,e);burst(p.x,p.y)});document.querySelector('#fireworks-auto').addEventListener('click',e=>{autoShow=!autoShow;e.currentTarget.textContent='Auto show: '+(autoShow?'on':'off')});document.querySelector('#fireworks-clear').addEventListener('click',()=>{sparks=[];fc.clearRect(0,0,720,400)});
+
+// Application shell: keep the experiments mounted so their state survives navigation.
+const appShell=document.createElement('div');appShell.className='app-shell';
+const appRail=document.createElement('aside');appRail.className='app-rail';
+appRail.innerHTML='<a class="app-brand" href="#sand" aria-label="Make Believe home" title="Make Believe">✳</a><div class="rail-label">PLAY</div>';
+const nav=document.querySelector('.experiment-nav');appRail.append(nav);
+const guideButton=document.createElement('button');guideButton.type='button';guideButton.className='rail-guide icon-button';guideButton.title='How to build your own';guideButton.setAttribute('aria-label',guideButton.title);guideButton.innerHTML='<span aria-hidden="true">?</span>';appRail.append(guideButton);
+const appMain=document.createElement('main');appMain.className='app-main';
+const appHeader=document.createElement('header');appHeader.className='app-header';appHeader.innerHTML='<div><div class="app-kicker">MAKE / BELIEVE <span>✳</span> CREATIVE LAB</div><h1 class="app-title"></h1></div><div class="header-actions"><span class="app-subtitle"></span><button type="button" class="info-toggle icon-button" aria-label="Show or hide the breakdown" title="Show or hide the breakdown">ⓘ</button></div>';
+const appStage=document.createElement('div');appStage.className='app-stage';
+experiments.forEach(section=>appStage.append(section));appMain.append(appHeader,appStage);appShell.append(appRail,appMain);document.body.prepend(appShell);
+const titles={sand:['Element Lab','A tiny world of falling elements'],paint:['Light Weaver','Draw once. Let symmetry do the rest.'],planet:['Pocket Planet','A whole world, different every time.'],sketch:['Sketch to Life','Draw a character. Bring it to life.'],galaxy:['Galaxy Paint','Turn a gesture into a small universe.'],fireworks:['Fireworks Conductor','Launch your own light show.'],gravity:['Gravity Playground','Launch comets into an orbital dance.'],aquarium:['Alien Aquarium','Fill a little world with strange life.'],volcano:['Volcano Island','Wake a sleeping island.']};
+const navIcons={sand:'◩',paint:'✳',planet:'◉',sketch:'✎',galaxy:'✦',fireworks:'✺',gravity:'◎',aquarium:'◈',volcano:'▲'};
+experimentLinks.forEach(link=>{const id=link.hash.slice(1);link.title=titles[id][0];link.setAttribute('aria-label',titles[id][0]);link.innerHTML='<span aria-hidden="true">'+navIcons[id]+'</span><span class="nav-name">'+titles[id][0]+'</span>'});
+function updateAppTitle(){const section=experiments.find(x=>!x.hidden);if(!section)return;const [title,subtitle]=titles[section.id];appHeader.querySelector('.app-title').textContent=title;appHeader.querySelector('.app-subtitle').textContent=subtitle}
+updateAppTitle();window.addEventListener('hashchange',updateAppTitle);
+document.querySelector('.info-toggle').addEventListener('click',()=>{const section=experiments.find(x=>!x.hidden);if(!section)return;const button=section.querySelector('.expand-workspace');button.click()});
+const iconMap={
+ 'sand':'⠿','water':'≋','stone':'◆','lava':'♨','erase':'⌫',
+ 'sand-reset':'↺','paint-clear':'↺','paint-save':'↓','planet-random':'↻',
+ 'sketch-live':'▶','sketch-edit':'✎','sketch-clear':'↺',
+ 'galaxy-clear':'↺','galaxy-save':'↓','fireworks-auto':'✺','fireworks-clear':'↺'
+};
+document.querySelectorAll('.controls button').forEach(button=>{
+ const label=button.getAttribute('aria-label')||button.textContent.trim();button.title=label;button.setAttribute('aria-label',label);
+ if(button.classList.contains('swatch'))return;
+ let icon=iconMap[button.id]||iconMap[button.dataset.material];
+ if(button.dataset.theme){icon={ocean:'◉',volcanic:'♨',alien:'✦'}[button.dataset.theme]}
+ if(button.dataset.galaxy){icon='●';button.style.setProperty('--button-color',button.dataset.galaxy)}
+ if(!icon)icon='•';button.dataset.icon=icon;button.textContent=icon;button.classList.add('icon-button');
+});
+document.querySelectorAll('.expand-workspace').forEach(button=>{button.title='Expand play area';button.setAttribute('aria-label','Expand play area');button.innerHTML='⤢';button.classList.add('icon-button')});
+// Existing handlers update text; restore compact icon and accessible state after each click.
+document.querySelectorAll('.expand-workspace').forEach(button=>button.addEventListener('click',()=>{const active=button.getAttribute('aria-expanded')==='true';button.title=active?'Show breakdown':'Expand play area';button.setAttribute('aria-label',button.title);button.textContent=active?'⤡':'⤢'}));
+const autoButton=document.querySelector('#fireworks-auto');autoButton.addEventListener('click',()=>{autoButton.title='Automatic show: '+(autoShow?'on':'off');autoButton.setAttribute('aria-label',autoButton.title);autoButton.textContent='✺';autoButton.classList.toggle('active',autoShow)});
+document.querySelectorAll('.lesson details').forEach(details=>{const copy=document.createElement('button');copy.type='button';copy.className='icon-button copy-prompt';copy.title='Copy build prompt';copy.setAttribute('aria-label',copy.title);copy.innerHTML='⧉';details.append(copy);copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(details.querySelector('.prompt').textContent.trim());copy.textContent='✓';copy.title='Copied';setTimeout(()=>{copy.textContent='⧉';copy.title='Copy build prompt'},1600)}catch{copy.title='Copy failed — select the prompt text';copy.setAttribute('aria-label',copy.title)}})});
+const guide=document.querySelector('#build');const guideDialog=document.createElement('dialog');guideDialog.className='guide-dialog';guideDialog.setAttribute('aria-label','How to build your own');const guideClose=document.createElement('button');guideClose.className='icon-button guide-close';guideClose.type='button';guideClose.title='Close guide';guideClose.setAttribute('aria-label',guideClose.title);guideClose.textContent='×';guideDialog.append(guideClose,guide);document.body.append(guideDialog);guideButton.addEventListener('click',()=>guideDialog.showModal());guideClose.addEventListener('click',()=>guideDialog.close());guideDialog.addEventListener('click',e=>{if(e.target===guideDialog)guideDialog.close()});
+
+// Keep the canvas visible first on small screens; the info icon opens the breakdown.
+if(matchMedia('(max-width: 1000px)').matches){
+ experiments.forEach(section=>{section.classList.add('is-expanded');const b=section.querySelector('.expand-workspace');b.setAttribute('aria-expanded','true');b.title='Show breakdown';b.setAttribute('aria-label',b.title);b.textContent='⤡'});
+}
+// Expose selection to assistive technology as well as the visible active state.
+function syncToolStates(){document.querySelectorAll('[data-material],[data-color],[data-theme],[data-galaxy],#fireworks-auto').forEach(button=>button.setAttribute('aria-pressed',String(button.classList.contains('active'))))}
+document.querySelectorAll('[data-material],[data-color],[data-theme],[data-galaxy],#fireworks-auto').forEach(button=>button.addEventListener('click',syncToolStates));syncToolStates();

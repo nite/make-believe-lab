@@ -1,0 +1,23 @@
+{
+  "name": "make-believe-lab",
+  "version": "1.0.0",
+  "description": "A static tutorial site with three embedded canvas experiments. Serve this directory with `python3 -m http.server 8000` and open http://localhost:8000. No application build step or API key is needed. The optional Google Fonts stylesheet requires a network connection; system fonts are the fallback.",
+  "main": "app.js",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "lucide": "^1.93.0",
+    "p5": "^2.4.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.4"
+  },
+  "private": true
+}
